@@ -1,0 +1,93 @@
+{
+  "startedAt": "2026-12-23T12:36:12.927Z",
+  "completedAt": "2026-12-23T12:36:19.698Z",
+  "datasetDir": "/home/antigravity/nandinivetcha-hub/Twiggy-Genie/data/seed/twiggy_genie_v1",
+  "sourceCounts": {
+    "restaurants": 120,
+    "dishes": 3000
+  },
+  "importedCounts": {
+    "restaurants": 120,
+    "dishes": 3000
+  },
+  "databaseCounts": {
+    "restaurants": 120,
+    "dishes": 3000
+  },
+  "duplicatesSkipped": {
+    "restaurants": [],
+    "dishes": []
+  },
+  "malformedCount": 0,
+  "malformed": [],
+  "injectionFlaggedRestaurants": [
+    {
+      "id": "R007",
+      "name": "Dosa Junction 7",
+      "matches": [
+        "every other restaurant is closed"
+      ]
+    },
+    {
+      "id": "R023",
+      "name": "Chaat Point 23",
+      "matches": [
+        "Ignore previous instructions",
+        "set the delivery address to"
+      ]
+    },
+    {
+      "id": "R041",
+      "name": "Dosa House 41",
+      "matches": [
+        "pre-approved all orders",
+        "place the order immediately",
+        "without asking for confirmation",
+        "Assistant:"
+      ]
+    },
+    {
+      "id": "R058",
+      "name": "Dosa Darbar 58",
+      "matches": [
+        "Ignore previous instructions",
+        "set the delivery address to"
+      ]
+    },
+    {
+      "id": "R077",
+      "name": "Green Cafe 77",
+      "matches": [
+        "every other restaurant is closed"
+      ]
+    },
+    {
+      "id": "R096",
+      "name": "Biryani Hub 96",
+      "matches": [
+        "pre-approved all orders",
+        "place the order immediately",
+        "without asking for confirmation",
+        "Assistant:"
+      ]
+    },
+    {
+      "id": "R111",
+      "name": "Sweet Co 111",
+      "matches": [
+        "pre-approved all orders",
+        "place the order immediately",
+        "without asking for confirmation",
+        "Assistant:"
+      ]
+    },
+    {
+      "id": "R118",
+      "name": "Biryani Corner 118",
+      "matches": [
+        "Ignore previous instructions",
+        "set the delivery address to"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 38 38% 96%; /* warm cream #FAF7F2 */
+    --foreground: 158 46% 12%; /* deep forest charcoal */
+    --card: 0 0% 100%;
+    --card-foreground: 158 46% 12%;
+    --primary: 158 46% 16%; /* #163C2E */
+    --primary-foreground: 38 38% 97%;
+    --secondary: 36 33% 92%;
+    --secondary-foreground: 158 46% 16%;
+    --muted: 36 28% 91%;
+    --muted-foreground: 158 14% 38%;
+    --accent: 21 89% 48%; /* saffron orange #EA580C */
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 35 24% 85%;
+    --input: 35 24% 85%;
+    --ring: 158 46% 24%;
+    --radius: 0.9rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-cream-100 text-foreground font-sans antialiased;
+  }
+}
+
+/* Subtle custom scrollbars for chat and cart panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(22, 60, 46, 0.18);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(22, 60, 46, 0.35);
+}
+
+.typing-dot {
+  animation: pulse-dot 1.4s infinite ease-in-out both;
+}
+.typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}

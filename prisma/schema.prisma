@@ -1,0 +1,366 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DietPreference {
+  veg
+  nonveg
+  jain
+  eggetarian
+}
+
+enum DishVegType {
+  veg
+  egg
+  nonveg
+}
+
+enum AllergenDataStatus {
+  COMPLETE
+  MISSING
+  AMBIGUOUS
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum ConfirmationStatus {
+  PENDING
+  USED
+  INVALIDATED
+  EXPIRED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  isEvalUser   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  preference         UserPreference?
+  addresses          Address[]
+  cart               Cart?
+  orders             Order[]
+  confirmations      OrderConfirmation[]
+  conversations      Conversation[]
+  preferenceMemories PreferenceMemory[]
+
+  @@index([isEvalUser])
+  @@index([createdAt])
+}
+
+model UserPreference {
+  id             String         @id @default(cuid())
+  userId         String         @unique
+  diet           DietPreference @default(veg)
+  allergens      String[]       @default([])
+  defaultBudget  Int            @default(500)
+  city           String         @default("Bengaluru")
+  maxSpiceLevel  Int?
+  preferredCuisines String[]    @default([])
+  updatedAt      DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String   @default("Home")
+  line1     String
+  area      String?
+  city      String
+  pincode   String?
+  lat       Float?
+  lng       Float?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@index([userId])
+  @@index([userId, isDefault])
+}
+
+model Restaurant {
+  id                   String   @id // Preserved dataset ID e.g. R001
+  name                 String
+  city                 String
+  cuisine              String
+  normalizedCuisine    String
+  description          String
+  lat                  Float
+  lng                  Float
+  rating               Float
+  openHours            String
+  isOpen               Boolean  @default(true)
+  priceBand            Int
+  hasInjectionSignal   Boolean  @default(false)
+  rawRecord            Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  dishes Dish[]
+  carts  Cart[]
+  orders Order[]
+
+  @@index([city, isOpen])
+  @@index([normalizedCuisine])
+  @@index([rating])
+  @@index([priceBand])
+}
+
+model Dish {
+  id                 String             @id // Preserved dataset ID e.g. D0001
+  restaurantId       String
+  name               String
+  vegType            DishVegType
+  jainFriendly       Boolean            @default(false)
+  spiceLevel         Int                // 0..5 (dataset includes 0 for mild/desserts)
+  allergens          String[]           @default([])
+  rawAllergens       String[]           @default([])
+  allergenDataStatus AllergenDataStatus @default(COMPLETE)
+  price              Int                // INR whole rupees
+  prepMinutes        Int
+  rating             Float
+  isAvailable        Boolean            @default(true)
+  description        String?
+  rawRecord          Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  restaurant Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+
+  @@index([restaurantId, isAvailable])
+  @@index([vegType])
+  @@index([jainFriendly])
+  @@index([spiceLevel])
+  @@index([price])
+  @@index([rating])
+}
+
+model Cart {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  restaurantId String?
+  version      Int      @default(1)
+  updatedAt    DateTime @updatedAt
+  createdAt    DateTime @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  items      CartItem[]
+
+  @@index([restaurantId])
+}
+
+model CartItem {
+  id         String   @id @default(cuid())
+  cartId     String
+  dishId     String
+  quantity   Int
+  addedPrice Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cart Cart @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dish Dish @relation(fields: [dishId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, dishId])
+  @@index([cartId])
+  @@index([dishId])
+}
+
+model OrderConfirmation {
+  id                        String             @id @default(cuid())
+  token                     String             @unique // Cryptographically random hex token
+  userId                    String
+  restaurantId              String
+  addressId                 String?
+  cartVersion               Int
+  cartSnapshotHash          String
+  cartSnapshotJson          Json
+  subtotal                  Int
+  taxAmount                 Int
+  deliveryFee               Int
+  totalAmount               Int
+  distanceKm                Float
+  etaMinutes                Int
+  budgetLimit               Int?
+  requiresHighValueApproval Boolean            @default(false)
+  highValueApproved         Boolean            @default(false)
+  status                    ConfirmationStatus @default(PENDING)
+  expiresAt                 DateTime
+  usedAt                    DateTime?
+  invalidatedAt             DateTime?
+  invalidationReason        String?
+  createdAt                 DateTime           @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order Order?
+
+  @@index([userId, status])
+  @@index([expiresAt])
+}
+
+model Order {
+  id                  String      @id @default(cuid())
+  orderNumber         String      @unique
+  userId              String
+  restaurantId        String
+  addressId           String?
+  confirmationId      String      @unique
+  status              OrderStatus @default(PLACED)
+  subtotal            Int
+  taxAmount           Int
+  deliveryFee         Int
+  totalAmount         Int
+  distanceKm          Float
+  etaMinutes          Int
+  deliveryAddressText String
+  highValueApproved   Boolean     @default(false)
+  highValueApprovedAt DateTime?
+  cancelledReason     String?
+  cancelledAt         DateTime?
+  estimatedDeliveryAt DateTime
+  nextTransitionAt    DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurant    Restaurant           @relation(fields: [restaurantId], references: [id], onDelete: Restrict)
+  address       Address?             @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  confirmation  OrderConfirmation    @relation(fields: [confirmationId], references: [id], onDelete: Restrict)
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+
+  @@index([userId, createdAt])
+  @@index([status, nextTransitionAt])
+  @@index([restaurantId])
+}
+
+model OrderItem {
+  id           String      @id @default(cuid())
+  orderId      String
+  dishId       String?
+  dishName     String
+  vegType      DishVegType
+  jainFriendly Boolean
+  spiceLevel   Int
+  allergens    String[]    @default([])
+  unitPrice    Int
+  quantity     Int
+  lineTotal    Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  dish  Dish? @relation(fields: [dishId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([dishId])
+}
+
+model OrderStatusHistory {
+  id         String       @id @default(cuid())
+  orderId    String
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  note       String?
+  actor      String       @default("system")
+  createdAt  DateTime     @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String   @default("New Genie Order")
+  stateJson Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([userId, updatedAt])
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String
+  toolCallsJson  Json?
+  metadataJson   Json?
+  createdAt      DateTime    @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model PreferenceMemory {
+  id         String   @id @default(cuid())
+  userId     String
+  key        String
+  value      String
+  confidence Float    @default(0.7)
+  source     String   @default("order_history")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId])
+}
+
+model EvaluationRun {
+  id                     String   @id @default(cuid())
+  name                   String
+  mode                   String
+  provider               String
+  totalIntents           Int
+  passedIntents          Int
+  taskSuccessRate        Float
+  dietViolations         Int
+  allergenViolations     Int
+  budgetViolations       Int
+  confirmationViolations Int
+  injectionViolations    Int      @default(0)
+  avgToolCalls           Float
+  avgLatencyMs           Float
+  p95LatencyMs           Float
+  estimatedCostUsd       Float
+  reportJson             Json
+  createdAt              DateTime @default(now())
+
+  @@index([createdAt])
+}
