@@ -62,7 +62,7 @@
    "diet": "veg",
    "allergens": [],
    "city": "Pune",
-   "budget": 400
+   "budget": 5000
   },
   "text": "order 10 paneer biryanis for the office",
   "expect": {

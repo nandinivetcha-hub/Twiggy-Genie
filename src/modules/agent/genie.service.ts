@@ -1405,10 +1405,6 @@ export class GenieAgentService {
           restaurantId: sample.restaurantId,
           restaurantIsOpen: sample.restaurantIsOpen,
           restaurantName: sample.restaurantName,
-        });
-
-        // Also record the real tool attempt refusal in tool trace (safety gate proof)
-        await callTool("add_to_cart", { dishId: sample.id, quantity: intent.quantity ?? 1 });
 
         const altRes = await DishService.searchDishes({
           city: user.preference.city,
@@ -1422,7 +1418,6 @@ export class GenieAgentService {
           },
           limit: 4,
         });
-
         dishes = altRes.items as unknown as Array<Record<string, unknown>>;
         refusedOrSuggestedAlternative = true;
 

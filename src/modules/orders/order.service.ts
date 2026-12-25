@@ -543,7 +543,7 @@ export class OrderService {
     const avgSpice =
       createdOrder.items.reduce((a, i) => a + i.spiceLevel, 0) /
       Math.max(1, createdOrder.items.length);
-    void UserService.recordOrderPreferenceMemory(
+    await UserService.recordOrderPreferenceMemory(
       user.id,
       createdOrder.restaurant.cuisine,
       avgSpice

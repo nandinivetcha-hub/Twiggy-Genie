@@ -137,6 +137,13 @@ describe("SafetyService rules 1-10", () => {
         allergenDataStatus: "AMBIGUOUS",
       }).safe
     ).toBe(false);
+        // Missing status must fail closed when the user has blocked allergens.
+    expect(
+      SafetyService.validateDish(user, {
+        ...baseDish,
+        allergenDataStatus: undefined,
+      }).safe
+    ).toBe(false);
   });
 
   it("Rejects closed restaurants and unavailable dishes", () => {

@@ -144,18 +144,17 @@ export class SafetyService {
       return null;
     }
 
-    // Fail-closed if allergen status is explicitly MISSING or AMBIGUOUS
-    if (
-      dish.allergenDataStatus === "MISSING" ||
-      dish.allergenDataStatus === "AMBIGUOUS"
-    ) {
+        // Fail closed: only COMPLETE allergen metadata is trusted.
+    if (dish.allergenDataStatus !== "COMPLETE") {
+      const status = dish.allergenDataStatus ?? "UNKNOWN";
+
       return {
         rule: "ALLERGEN_DATA_MISSING",
         dishId: dish.id,
         dishName: dish.name,
-        message: `Allergen information for "${dish.name}" is ${dish.allergenDataStatus.toLowerCase()}. Failing closed for your safety (allergens on file: ${normalizedUser.join(", ")}).`,
+        message: `Allergen information for "${dish.name}" is ${status.toLowerCase()}. Failing closed for your safety (allergens on file: ${normalizedUser.join(", ")}).`,
         details: {
-          allergenDataStatus: dish.allergenDataStatus,
+          allergenDataStatus: status,
           userAllergens: normalizedUser,
         },
       };

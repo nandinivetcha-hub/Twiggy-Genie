@@ -105,6 +105,74 @@ describe("Integration: Auth, Eval Token, Commerce, Confirmations & Lifecycle", (
     });
     closedRestaurantDishId = closedDish.id;
   });
+    it("blocks dairy, tree-nut, gluten, and incomplete allergen metadata at cart level", async () => {
+    const originalDish = await prisma.dish.findUniqueOrThrow({
+      where: { id: safeVegDishId },
+    });
+
+    const restrictedAllergens = ["dairy", "tree_nut", "gluten"];
+    const safetyTestUser: AuthenticatedUser = {
+      ...vegUser,
+      preference: {
+        ...vegUser.preference,
+        allergens: restrictedAllergens,
+      },
+    };
+
+    await CartService.clearCart(vegUser.id);
+
+    try {
+      for (const allergen of restrictedAllergens) {
+        await prisma.dish.update({
+          where: { id: safeVegDishId },
+          data: {
+            allergens: [allergen],
+            allergenDataStatus: "COMPLETE",
+          },
+        });
+
+        await expect(
+          CartService.addItem(safetyTestUser, {
+            dishId: safeVegDishId,
+            quantity: 1,
+          })
+        ).rejects.toThrow(/restricted allergen/i);
+      }
+
+      // Missing allergen metadata must also be rejected.
+      await prisma.dish.update({
+        where: { id: safeVegDishId },
+        data: {
+          allergens: [],
+          allergenDataStatus: "MISSING",
+        },
+      });
+
+      await expect(
+        CartService.addItem(safetyTestUser, {
+          dishId: safeVegDishId,
+          quantity: 1,
+        })
+      ).rejects.toThrow(/allergen information/i);
+
+      const cart = await prisma.cart.findUnique({
+        where: { userId: vegUser.id },
+        include: { items: true },
+      });
+
+      expect(cart?.items ?? []).toHaveLength(0);
+    } finally {
+      await prisma.dish.update({
+        where: { id: safeVegDishId },
+        data: {
+          allergens: originalDish.allergens,
+          allergenDataStatus: originalDish.allergenDataStatus,
+        },
+      });
+
+      await CartService.clearCart(vegUser.id);
+    }
+  });
 
   afterAll(async () => {
     // Cleanup ephemeral eval users
