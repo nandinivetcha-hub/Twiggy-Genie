@@ -1405,7 +1405,7 @@ export class GenieAgentService {
           restaurantId: sample.restaurantId,
           restaurantIsOpen: sample.restaurantIsOpen,
           restaurantName: sample.restaurantName,
-
+       });
         const altRes = await DishService.searchDishes({
           city: user.preference.city,
           openOnly: true,
