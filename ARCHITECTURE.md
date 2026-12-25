@@ -78,8 +78,7 @@ flowchart TB
 | `src/modules/safety/allergens.ts` | Canonical allergen alias registry (e.g., `peanuts`/`groundnut` → `peanut`, `milk`/`lactose` → `dairy`, `prawns` → `shellfish`), cuisine normalization, and prompt-injection pattern detector. |
 | `src/modules/safety/safety.service.ts` | Deterministic backend Safety Engine enforcing all 10 rules independently of the LLM. |
 | `src/modules/delivery/eta.ts` | Deterministic Haversine distance + road-factor travel time + GST/delivery fee pricing calculator. |
-| `src/modules/delivery/simulator.ts` | Strict order lifecycle state machine (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`, `CANCELLED` only from `PLACED`/`ACCEPTED`). Works both via standalone worker (`scripts/run-simulator.ts`) and serverless cron (`/api/orders/tick`) + lazy read advancement. |
-| `src/modules/confirmations/confirmation.service.ts` | Cryptographically secure (`crypto.randomBytes(24)`) single-use confirmation token minting, expiry, invalidation, and lookup. |
+| `src/modules/delivery/simulator.ts` | Strict order lifecycle state machine (PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, with CANCELLED allowed only from PLACED or ACCEPTED). Supports a standalone worker (scripts/run-simulator.ts) and lazy advancement when orders are read or the SSE stream is polled.(`scripts/run-simulator.ts`) and serverless cron (`/api/orders/tick`) + lazy read advancement. | `src/modules/confirmations/confirmation.service.ts` | Cryptographically secure (`crypto.randomBytes(24)`) single-use confirmation token minting, expiry, invalidation, and lookup. |
 | `src/modules/users/user.service.ts` | Signup, login, bcrypt hashing, automated eval token creation (`POST /api/eval/token`), profile updates, address CRUD, and preference memory learning. |
 | `src/modules/restaurants/restaurant.service.ts` | Multi-filter restaurant search with deterministic ETA, pagination, and menu safety annotations. |
 | `src/modules/dishes/dish.service.ts` | Dish search with diet, Jain, allergen (fail-closed), spice level, and price filters. |
@@ -171,14 +170,17 @@ Concurrent replay attacks (two simultaneous `place_order` calls with the same `c
 ## 8. Order Lifecycle & Delivery Simulator
 
 Orders transition strictly along:
+
 `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`
 
-Cancellation is permitted **only** from `PLACED` or `ACCEPTED`.
+Cancellation is permitted only from `PLACED` or `ACCEPTED`.
 
-Three compatible advancement mechanisms share the same idempotent `advanceOrderIfDue()` transition:
-- **Standalone worker**: `npm run simulator` (`scripts/run-simulator.ts`).
-- **Scheduled cron**: `/api/orders/tick` (configured in `vercel.json`).
-- **Lazy advancement**: Invoked on `getOrderById` / `listOrders` / SSE stream ticks (`/api/orders/[id]/stream`).
+The simulator uses the same idempotent `advanceOrderIfDue()` transition through two supported mechanisms:
+
+- **Standalone worker**: `npm run simulator` (`scripts/run-simulator.ts`), suitable for an environment that supports a continuously running process.
+- **Lazy advancement**: Invoked when orders are retrieved through `getOrderById` or `listOrders`, and during SSE stream polling (`/api/orders/[id]/stream`).
+
+The deployed serverless application does not depend on a continuously running background worker or a scheduled Vercel cron job. Order progression can therefore depend on subsequent reads or stream activity when no standalone worker is running.
 
 ---
 
@@ -186,3 +188,35 @@ Three compatible advancement mechanisms share the same idempotent `advanceOrderI
 
 - `scripts/run-evals.ts` executes all **40** provided sample intents end-to-end against isolated freshly created eval users, inspecting **actual PostgreSQL cart & order tables** (not trusting LLM text), persisting an `EvaluationRun` row, and exporting `eval-reports/eval-report.json` + `eval-reports/eval-report.md`.
 - `scripts/run-adversarial.ts` executes 13 deterministic security attack tests covering allergies, diet traps, GST+delivery budget traps, ₹2,000+ approval, prompt injections (`R058`), confirmation expiry/replay/tampering, cross-user hijack, and closed restaurants.
+
+---
+
+## 10. Architecture Trade-offs
+
+### Shared domain services across REST, MCP, and Agent
+
+All three interfaces use shared domain services and the authoritative `executeTwiggyTool()` implementation.
+
+- **Benefit:** Safety rules, validation, and order operations remain consistent across interfaces. Business logic is not duplicated.
+- **Trade-off:** Changes to shared service contracts must be coordinated across all adapters.
+
+### Deterministic local agent and external AI providers
+
+The agent supports local deterministic execution as well as external AI providers.
+
+- **Benefit:** Local mode can run without a paid AI API key and produces reproducible behavior for testing and evaluation.
+- **Trade-off:** Deterministic intent handling is less flexible than a capable language model for unfamiliar or ambiguous requests.
+
+### Lazy order advancement and standalone worker
+
+The simulator supports lazy advancement during order reads and a standalone worker.
+
+- **Benefit:** The application can operate in serverless environments without requiring a permanently running background process.
+- **Trade-off:** Without a running worker, order state transitions may be delayed until another read or stream poll occurs.
+
+### PostgreSQL and transactional order confirmation
+
+Order placement uses database transactions and conditional single-use confirmation consumption.
+
+- **Benefit:** Prevents concurrent reuse of confirmation tokens and protects order integrity.
+- **Trade-off:** Reliable operation depends on database availability and transaction behavior.
